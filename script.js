@@ -20,152 +20,68 @@ const images1 = document.querySelectorAll('.slider-container-1 .slider-image');
       }
 
       changeImage2(); 
-      setInterval(changeImage2, 3000); 
+      setInterval(changeImage2, 3000);
 
-   
-    var prayerTimes = {
-        'Fajar': '18:30:00',
-        'ZOHAR': '19:30:00',
-        'ASR': '20:30:00',
-        'MAGHRIB': '18:11:00',
-        'ISHA': '22:30:00'
-    };
-function calculateTimeRemaining() {
-    var currentTime = new Date();
-
-    var nextJamat = getNextJamat(currentTime);
-
-    if (!nextJamat || nextJamat.time.getTime() === Infinity) {
-        // No valid prayer time found
-        console.log("No valid prayer time found");
-        document.getElementById("timeUntilNextJamat").innerText = "--:--:--";
-        return;
+// The visible Jamat column is the daily schedule. Its rows need not be sorted.
+function readJamatSchedule() {
+    const schedule = [];
+    for (const row of document.getElementById('jamatSchedule').rows) {
+        const name = row.cells[0]?.textContent.trim();
+        const time = row.cells[2]?.textContent.trim() || '';
+        const match = /^(0?[1-9]|1[0-2]):([0-5]\d)\s+(AM|PM)$/i.exec(time);
+        if (!name || !match) continue;
+        const hour = Number(match[1]) % 12 + (match[3].toUpperCase() === 'PM' ? 12 : 0);
+        schedule.push({ name, hour, minute: Number(match[2]) });
     }
-
-    var timeDifference = nextJamat.time - currentTime;
-
-    if (timeDifference < 0) {
-        currentTime = new Date();
-        nextJamat = getNextJamat(currentTime);
-        timeDifference = nextJamat.time - currentTime;
-    }
-
-    var hours = Math.floor(timeDifference / (1000 * 60 * 60));
-    var minutes = Math.floor((timeDifference % (1000 * 60 * 60)) / (1000 * 60));
-    var seconds = Math.floor((timeDifference % (1000 * 60)) / 1000);
-
-    console.log("Hours: " + hours + ", Minutes: " + minutes + ", Seconds: " + seconds);
-
-    var timeRemaining = hours + ":" + minutes + ":" + seconds;
-  var displayText = "<span style='font-size: 25px; font-weight: bold;'>" + timeRemaining + "</span>" +
-                  "<span style='font-size: 25px;'>  until " + nextJamat.prayerName + " jamat</span>";
-document.getElementById("timeUntilNextJamat").innerHTML = displayText;
-
-
-    setTimeout(calculateTimeRemaining, 1000);
+    return schedule;
 }
 
-function getNextJamat(currentTime) {
-    var ishaTime = new Date(currentTime.toDateString() + ' ' + prayerTimes['ISHA']);
+const schedule = readJamatSchedule();
+const twoDigits = value => String(value).padStart(2, '0');
 
-    if (currentTime > ishaTime) {
-        var nextFajrTime = new Date(currentTime);
-        nextFajrTime.setDate(currentTime.getDate() + 1); 
-        nextFajrTime.setHours(0, 0, 0);
-        var fajrTime = new Date(nextFajrTime.toDateString() + ' ' + prayerTimes['Fajar']);
-
-        return { time: fajrTime, prayerName: 'Fajr' };
-    }
-
-    var nextJamatTime = new Date(8640000000000000);
-    var nextJamatName = '';
-
-    for (var prayer in prayerTimes) {
-        var prayerTime = new Date(currentTime.toDateString() + ' ' + prayerTimes[prayer]);
-        if (prayerTime > currentTime && prayerTime < nextJamatTime) {
-            nextJamatTime = prayerTime;
-            nextJamatName = prayer;
+function countdown(now) {
+    let next;
+    for (const { name, hour, minute } of schedule) {
+        const time = new Date(now);
+        time.setHours(hour, minute, 0, 0);
+        if (time <= now) {
+            time.setDate(time.getDate() + 1);
+            time.setHours(hour, minute, 0, 0);
         }
+        if (!next || time < next.time) next = { name, time };
     }
+    if (!next) return '--:--:--';
 
-    if (nextJamatName === '') {
-        return null;
-    }
-
-    return { time: nextJamatTime, prayerName: nextJamatName };
+    const seconds = Math.ceil((next.time - now) / 1000);
+    const remaining = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
+    return `${remaining.map(twoDigits).join(':')} until ${next.name} jamat`;
 }
 
-calculateTimeRemaining();
-
-
-      function showTime() {
-        var date = new Date();
-        var h = date.getHours(); 
-        var m = date.getMinutes(); 
-        var s = date.getSeconds(); 
-        var session = "AM";
-
-        if (h == 0) {
-          h = 12;
-        }
-
-        if (h > 12) {
-          h = h - 12;
-          session = "PM";
-        }
-
-        h = (h < 10) ? "0" + h : h;
-        m = (m < 10) ? "0" + m : m;
-        s = (s < 10) ? "0" + s : s;
-
-        var time = h + ":" + m + ":" + s + " " + session;
-        document.getElementById("MyClockDisplay").innerText = time;
-        document.getElementById("MyClockDisplay").textContent = time;
-
-        setTimeout(showTime, 1000);
-
-      }
-
-      showTime();
-
-      function getHijriDate(gregorianDate) {
-          
-        const hijriMonths = [
-            "Muharram", "Safar", "Rabi' al-Awwal", "Rabi' al-Thani", 
-            "Jumada al-Awwal", "Jumada al-Thani", "Rajab", "Sha'ban", 
-            "Ramadan", "Shawwal", "Dhu al-Qi'dah", "Dhu al-Hijjah"
-        ];
-
-        // Simple conversion logic (not accurate)
-        const year = gregorianDate.getFullYear();
-        const month = gregorianDate.getMonth(); 
-        const day = gregorianDate.getDate();
-
-        
-        const hijriYear = year + 622;
-        const hijriMonth = hijriMonths[month]; 
-        const hijriDay = day; 
-
-        return `${hijriYear}, ${hijriDay} ${hijriMonth}`;
+function civilCalendar() {
+    try {
+        const formatter = new Intl.DateTimeFormat('en-US', {
+            calendar: 'islamic-civil', year: 'numeric', month: 'long', day: 'numeric',
+        });
+        // Older browsers may fall back to Gregorian dates without throwing.
+        if (formatter.resolvedOptions().calendar === 'islamic-civil') return formatter;
+    } catch {
+        // A missing calendar must not prevent the clock from starting.
     }
+    return null;
+}
 
-    function updateClock() {
-        const now = new Date();
-        const options = { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' };
-        const englishDate = now.toLocaleDateString('en-US', options);
-        document.getElementById('engDate').textContent = englishDate;
+const hijri = civilCalendar();
+function updateClock() {
+    const now = new Date();
+    const hour = now.getHours();
+    const time = [hour % 12 || 12, now.getMinutes(), now.getSeconds()].map(twoDigits).join(':');
+    document.getElementById('MyClockDisplay').textContent = time + (hour < 12 ? ' AM' : ' PM');
+    document.getElementById('timeUntilNextJamat').textContent = countdown(now);
+    document.getElementById('engDate').textContent = now.toLocaleDateString('en-US', {
+        weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+    });
+    document.getElementById('hijriDate').textContent = hijri ? hijri.format(now) : 'Unavailable';
+}
 
-       
-        const hijriDate = getHijriDate(now);
-        document.getElementById('hijriDate').textContent = hijriDate;
-
-        
-        const timeOptions = { hour: '2-digit', minute: '2-digit', second: '2-digit' };
-        const timeString = now.toLocaleTimeString('en-US', timeOptions);
-        document.getElementById('MyClockDisplay').textContent = timeString;
-    }
-
-    
-    setInterval(updateClock, 1000);
-   
-    updateClock();
+updateClock();
+setInterval(updateClock, 1000);
